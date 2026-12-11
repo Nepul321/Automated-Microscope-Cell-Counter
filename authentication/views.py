@@ -11,10 +11,11 @@ from django.urls import reverse
 from django.utils.encoding import force_str
 from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import (
     AccountInformationForm,
+    AccountDeletionForm,
     ChangePasswordForm,
     ForgotPasswordForm,
     LoginForm,
@@ -22,7 +23,7 @@ from .forms import (
     SignUpForm,
 )
 from .models import PasswordResetToken
-from .services import send_password_reset_email
+from .services import delete_user_account, send_password_reset_email
 
 
 User = get_user_model()
@@ -116,6 +117,30 @@ def change_account_information(request):
         form,
         'Account information',
         'Save changes',
+    )
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def delete_account(request):
+    form = AccountDeletionForm(
+        request.POST if request.method == 'POST' else None,
+        user=request.user,
+    )
+    if request.method == 'POST' and form.is_valid():
+        user = request.user
+        logout(request)
+        delete_user_account(user)
+        return render(request, 'authentication/message.html', {
+            'title': 'Account deleted',
+            'message': 'Your account and uploaded images have been permanently deleted.',
+        })
+    return render_auth_form(
+        request,
+        form,
+        'Delete account',
+        'Permanently delete account',
+        'This action cannot be undone.',
     )
 
 

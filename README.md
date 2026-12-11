@@ -52,15 +52,31 @@ The website's custom session-authentication pages are under `/accounts/`:
 - `/accounts/account/` and `/accounts/change-password/` (authenticated)
 - `/accounts/forgot-password/` and the password-reset confirmation link
 
-The API is under `/api/auth/`. Same-origin API requests may authenticate with a
-website session or a DRF token. Cross-origin API requests cannot authenticate with
-a session and must use `Authorization: Token <key>`. Obtain a token with
-`POST /api/auth/token/`; authenticated API endpoints include `/account/` and
-`/change-password/`. Request a password-reset email with public
+The authentication API is under `/api/auth/`. Same-origin API requests may
+authenticate with a website session or a DRF token. Cross-origin API requests
+cannot authenticate with a session and must use `Authorization: Token <key>`.
+Obtain a token with
+`POST /api/auth/login/` (the legacy `/api/auth/token/` endpoint remains
+available). Create an account with `POST /api/auth/register/`, providing
+`username`, `email`, `password`, and `password_confirm`. Revoke the active token
+or end the current session with authenticated `POST /api/auth/logout/`.
+Delete an account with authenticated `DELETE /api/auth/account/`, providing the
+current `password` for confirmation. The account information page at
+`/accounts/account/` links to a deletion form that asks for the current password
+and confirmation checkbox. Account deletion removes associated uploaded and
+processed images.
+Authenticated API endpoints also include `/account/` and `/change-password/`.
+Request a password-reset email with public
 `POST /api/auth/forgot-password/`; it sends the same short website reset link as
 the website form. To permit a browser frontend on another origin, set
 `CORS_ALLOWED_ORIGINS` to a comma-separated list of trusted origins; cross-origin
 requests do not receive credentialed session access.
+
+Authenticated users can upload a microscopy image with multipart `POST
+/api/cell-images/`, using the `uploaded_image` field. The response includes the
+cell count, measurements, processing time, and URL of the processed image.
+`GET /api/cell-images/` lists the current user's analyses, and
+`GET /api/cell-images/<id>/` retrieves one of their results.
 
 Password reset messages use Django's console email backend in this development
 setup, so the reset URL is printed in the server console rather than delivered.
@@ -70,10 +86,8 @@ updating the application before requesting a new reset link.
 
 ## Roadmap
 
-- [ ] Implement image upload API
 - [ ] Develop cell detection and counting algorithms
 - [ ] Generate annotated microscopy images
-- [ ] Return cell measurements through REST endpoints
 - [ ] Evaluate detection accuracy using public datasets
 - [ ] Build an interactive frontend
 

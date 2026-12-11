@@ -35,6 +35,8 @@
         <a href="{% url 'account:login' %}">Already have an account? Log in</a>
       {% elif request.resolver_match.url_name == 'account_information' %}
         <a href="{% url 'account:change_password' %}">Change password</a>
+        <span class="text-secondary mx-1">·</span>
+        <a class="text-danger" href="{% url 'account:delete_account' %}">Delete account</a>
       {% endif %}
     </div>
   </section>

@@ -27,6 +27,7 @@ urlpatterns = [
         password_reset_confirm,
         name='password_reset_confirm_short',
     ),
+    path('api/', include('base.api.urls')),
     path('api/auth/', include('authentication.api.urls')),
     path('accounts/', include('authentication.urls')),
     path('', include("base.urls")),

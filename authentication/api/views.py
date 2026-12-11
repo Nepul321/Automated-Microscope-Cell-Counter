@@ -1,13 +1,26 @@
+from django.contrib.auth import logout
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from ..services import send_password_reset_email
+from ..services import delete_user_account, send_password_reset_email
 from .serializers import (
+    AccountCreationSerializer,
+    AccountDeletionSerializer,
     AccountInformationSerializer,
     ForgotPasswordSerializer,
     PasswordChangeSerializer,
 )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def create_account(request):
+    serializer = AccountCreationSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = serializer.save()
+    return Response(AccountInformationSerializer(user).data, status=201)
 
 
 @api_view(['POST'])
@@ -35,9 +48,31 @@ def change_password(request):
     return Response({'detail': 'Password changed successfully.'})
 
 
-@api_view(['PATCH'])
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def log_out(request):
+    if isinstance(request.auth, Token):
+        request.auth.delete()
+    else:
+        logout(request)
+    return Response(status=204)
+
+
+@api_view(['PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def change_account_information(request):
+    if request.method == 'DELETE':
+        serializer = AccountDeletionSerializer(
+            data=request.data,
+            context={'user': request.user},
+        )
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        if not isinstance(request.auth, Token):
+            logout(request)
+        delete_user_account(user)
+        return Response(status=204)
+
     serializer = AccountInformationSerializer(
         request.user,
         data=request.data,

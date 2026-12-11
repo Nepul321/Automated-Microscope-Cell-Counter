@@ -86,6 +86,28 @@ class AccountInformationForm(StyledFormMixin, forms.ModelForm):
         return email
 
 
+class AccountDeletionForm(StyledFormMixin, forms.Form):
+    password = forms.CharField(
+        label='Current password',
+        strip=False,
+        widget=forms.PasswordInput,
+    )
+    confirm_deletion = forms.BooleanField(
+        label='I understand this permanently deletes my account and uploaded images.',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'})
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        if not self.user.check_password(password):
+            raise ValidationError('The current password is incorrect.')
+        return password
+
+
 class ChangePasswordForm(StyledFormMixin, forms.Form):
     old_password = forms.CharField(strip=False, widget=forms.PasswordInput)
     new_password1 = forms.CharField(label='New password', strip=False, widget=forms.PasswordInput)

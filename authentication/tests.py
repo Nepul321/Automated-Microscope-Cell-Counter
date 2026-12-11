@@ -1,12 +1,19 @@
+import tempfile
 from urllib.parse import urlsplit
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.files.base import ContentFile
 from django.test import Client, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
+
+from base.models import CellImage
+from .services import delete_user_account
 
 
 User = get_user_model()
@@ -148,6 +155,76 @@ class AuthenticationPageTests(TestCase):
         self.assertEqual(user.email, 'updated@example.com')
         self.assertEqual(user.first_name, 'Cell')
 
+    def test_delete_account_requires_password_and_confirmation(self):
+        user = User.objects.create_user(
+            username='deletepageuser',
+            password='Unique-Test-Passphrase-984!',
+        )
+        self.client.force_login(user)
+        delete_url = reverse('account:delete_account')
+
+        page = self.client.get(reverse('account:account_information'))
+        self.assertContains(page, delete_url)
+
+        missing_confirmation = self.client.post(delete_url, {
+            'password': 'Unique-Test-Passphrase-984!',
+        })
+        self.assertEqual(missing_confirmation.status_code, 200)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+
+        rejected = self.client.post(delete_url, {
+            'password': 'wrong-password',
+            'confirm_deletion': 'on',
+        })
+        self.assertEqual(rejected.status_code, 200)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+
+        deleted = self.client.post(delete_url, {
+            'password': 'Unique-Test-Passphrase-984!',
+            'confirm_deletion': 'on',
+        })
+        self.assertEqual(deleted.status_code, 200)
+        self.assertContains(deleted, 'Your account and uploaded images')
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
+        self.assertRedirects(
+            self.client.get(reverse('account:account_information')),
+            f"{reverse('account:login')}?next={reverse('account:account_information')}",
+        )
+
+    def test_delete_user_account_removes_uploaded_and_processed_files(self):
+        user = User.objects.create_user(
+            username='deletefilesuser',
+            password='Unique-Test-Passphrase-984!',
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                cell_image = CellImage(user=user)
+                cell_image.uploaded_image.save(
+                    'uploaded.png',
+                    ContentFile(b'uploaded image'),
+                    save=False,
+                )
+                with patch('base.services.image_processing.process_cell_image'):
+                    cell_image.save()
+                    cell_image.processed_image.save(
+                        'processed.png',
+                        ContentFile(b'processed image'),
+                        save=True,
+                    )
+
+                image_names = (
+                    cell_image.uploaded_image.name,
+                    cell_image.processed_image.name,
+                )
+                storage = cell_image.uploaded_image.storage
+                self.assertTrue(all(storage.exists(name) for name in image_names))
+
+                delete_user_account(user)
+
+                self.assertFalse(User.objects.filter(pk=user.pk).exists())
+                self.assertFalse(CellImage.objects.exists())
+                self.assertFalse(any(storage.exists(name) for name in image_names))
+
     def test_browser_login_requires_csrf(self):
         csrf_client = Client(enforce_csrf_checks=True)
         login_url = reverse('account:login')
@@ -252,6 +329,108 @@ class AuthenticationApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.account_url = reverse('authentication_api:change_account_information')
+
+    def test_api_account_creation_login_and_logout(self):
+        registration_response = self.client.post(
+            reverse('authentication_api:register'),
+            {
+                'username': 'apiuser',
+                'email': 'apiuser@example.com',
+                'password': 'Unique-Test-Passphrase-984!',
+                'password_confirm': 'Unique-Test-Passphrase-984!',
+            },
+            format='json',
+        )
+
+        self.assertEqual(registration_response.status_code, 201)
+        self.assertEqual(registration_response.data['username'], 'apiuser')
+        self.assertNotIn('password', registration_response.data)
+        user = User.objects.get(username='apiuser')
+        self.assertTrue(user.check_password('Unique-Test-Passphrase-984!'))
+
+        login_response = self.client.post(
+            reverse('authentication_api:login'),
+            {
+                'username': 'apiuser',
+                'password': 'Unique-Test-Passphrase-984!',
+            },
+            format='json',
+        )
+        self.assertEqual(login_response.status_code, 200)
+
+        token_client = APIClient()
+        token_client.credentials(
+            HTTP_AUTHORIZATION=f"Token {login_response.data['token']}",
+        )
+        logout_response = token_client.post(
+            reverse('authentication_api:logout'),
+            format='json',
+            HTTP_ORIGIN='https://external-frontend.example',
+            HTTP_SEC_FETCH_SITE='cross-site',
+        )
+        self.assertEqual(logout_response.status_code, 204)
+        self.assertEqual(token_client.patch(self.account_url, {'first_name': 'After'}).status_code, 401)
+
+    def test_api_account_creation_rejects_mismatched_passwords(self):
+        response = self.client.post(
+            reverse('authentication_api:register'),
+            {
+                'username': 'apiuser',
+                'email': 'apiuser@example.com',
+                'password': 'Unique-Test-Passphrase-984!',
+                'password_confirm': 'Different-Test-Passphrase-984!',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(username='apiuser').exists())
+
+    def test_api_delete_account_requires_current_password(self):
+        user = User.objects.create_user(
+            username='deleteapiuser',
+            password='Unique-Test-Passphrase-984!',
+        )
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+        account_url = reverse('authentication_api:change_account_information')
+
+        rejected = self.client.delete(
+            account_url,
+            {'password': 'wrong-password'},
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, 400)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+
+        deleted = self.client.delete(
+            account_url,
+            {'password': 'Unique-Test-Passphrase-984!'},
+            format='json',
+        )
+        self.assertEqual(deleted.status_code, 204)
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
+        self.assertEqual(
+            self.client.patch(account_url, {'first_name': 'After'}).status_code,
+            401,
+        )
+
+    def test_api_logout_ends_authenticated_session(self):
+        user = User.objects.create_user(
+            username='sessionlogout',
+            password='Unique-Test-Passphrase-984!',
+        )
+        self.client.force_login(user)
+
+        logout_response = self.client.post(
+            reverse('authentication_api:logout'),
+            format='json',
+            HTTP_ORIGIN='http://testserver',
+            HTTP_SEC_FETCH_SITE='same-origin',
+        )
+
+        self.assertEqual(logout_response.status_code, 204)
+        self.assertEqual(self.client.patch(self.account_url, {'first_name': 'After'}).status_code, 401)
 
     def test_token_authentication_works_for_cross_origin_api(self):
         user = User.objects.create_user(

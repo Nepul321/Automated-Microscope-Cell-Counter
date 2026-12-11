@@ -8,7 +8,10 @@ from . import views
 app_name = 'authentication_api'
 
 urlpatterns = [
+    path('register/', views.create_account, name='register'),
+    path('login/', obtain_auth_token, name='login'),
     path('token/', obtain_auth_token, name='token'),
+    path('logout/', views.log_out, name='logout'),
     path('forgot-password/', views.forgot_password, name='forgot_password'),
     path('change-password/', views.change_password, name='change_password'),
     path('account/', views.change_account_information, name='change_account_information'),
