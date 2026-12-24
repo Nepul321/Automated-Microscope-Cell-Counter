@@ -5,6 +5,7 @@ import numpy as np
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from base.models import CellImage
 from base.services.image_processing import process_cell_image
@@ -69,6 +70,7 @@ class ImageProcessingTests(TestCase):
         self.assertGreater(self.cell_image.average_area_px2, 0)
         self.assertEqual(len(self.cell_image.measurements), 3)
         self.assertTrue(bool(self.cell_image.processed_image))
+        self.assertTrue(bool(self.cell_image.preview_image))
         self.assertGreaterEqual(self.cell_image.processing_time_ms, 0)
 
     def test_process_cell_image(self):
@@ -110,6 +112,35 @@ class ImageProcessingTests(TestCase):
         self.assertTrue(
             field.name.startswith("cell_images/processed/")
         )
+
+    def test_tiff_upload_keeps_original_and_creates_scaled_png_preview(self):
+        image = np.zeros((32, 64), dtype=np.uint16)
+        image[8:24, 20:44] = 4095
+        success, encoded = cv2.imencode(".tiff", image)
+        self.assertTrue(success)
+        original_bytes = encoded.tobytes()
+
+        cell_image = CellImage.objects.create(
+            user=self.user,
+            uploaded_image=SimpleUploadedFile(
+                "microscope.tif",
+                original_bytes,
+                content_type="image/tiff",
+            ),
+        )
+        cell_image.refresh_from_db()
+
+        self.assertTrue(cell_image.uploaded_image.name.endswith(".tif"))
+        with cell_image.uploaded_image.open("rb") as original_file:
+            self.assertEqual(original_file.read(), original_bytes)
+
+        self.assertTrue(cell_image.preview_image.name.endswith(".png"))
+        with cell_image.preview_image.open("rb") as preview_file:
+            with Image.open(preview_file) as preview:
+                self.assertEqual(preview.format, "PNG")
+                self.assertEqual(preview.size, (64, 32))
+                self.assertEqual(preview.mode, "L")
+                self.assertEqual(preview.getextrema(), (0, 255))
 
     def test_image_ownership_preserved(self):
 

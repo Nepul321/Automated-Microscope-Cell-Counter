@@ -53,6 +53,13 @@
               {% if form.non_field_errors %}
                 <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
               {% endif %}
+              <div class="mb-3">
+                <label class="upload-label d-block mb-2" for="{{ form.title.id_for_label }}">Image title (optional)</label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                  <div class="invalid-feedback d-block">{{ form.title.errors }}</div>
+                {% endif %}
+              </div>
               <div class="mb-4">
                 <label class="upload-label d-block mb-2" for="{{ form.uploaded_image.id_for_label }}">Microscopy image</label>
                 {{ form.uploaded_image }}
@@ -65,8 +72,8 @@
                     <div class="alert alert-success" role="status">
                       Analysis complete: <strong>{{ cell_image.cell_count }}</strong> cells detected
                       in {{ cell_image.processing_time_ms }} ms.
-                      <a href="{{ cell_image.processed_image.url }}" class="alert-link" target="_blank">
-                        View processed image
+                      <a href="{% url 'cell_image_detail' cell_image.pk %}" class="alert-link">
+                        View analysis details
                       </a>
                     </div>
                   {% endif %}

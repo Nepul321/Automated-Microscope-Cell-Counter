@@ -204,6 +204,11 @@ class AuthenticationPageTests(TestCase):
                     ContentFile(b'uploaded image'),
                     save=False,
                 )
+                cell_image.preview_image.save(
+                    'preview.png',
+                    ContentFile(b'PNG preview'),
+                    save=False,
+                )
                 with patch('base.services.image_processing.process_cell_image'):
                     cell_image.save()
                     cell_image.processed_image.save(
@@ -214,6 +219,7 @@ class AuthenticationPageTests(TestCase):
 
                 image_names = (
                     cell_image.uploaded_image.name,
+                    cell_image.preview_image.name,
                     cell_image.processed_image.name,
                 )
                 storage = cell_image.uploaded_image.storage
@@ -321,7 +327,7 @@ class AuthenticationPageTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, 'Request a new reset link', status_code=400)
-        self.assertContains(response, 'no_reset_token_record_for_user', status_code=400)
+        self.assertContains(response, 'This password reset link is invalid or has expired.', status_code=400)
         self.assertIn('no_reset_token_record_for_user', captured.output[0])
 
 

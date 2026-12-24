@@ -53,7 +53,7 @@ def delete_user_account(user):
 
     files = []
     for cell_image in CellImage.objects.filter(user=user):
-        for field_name in ('uploaded_image', 'processed_image'):
+        for field_name in ('uploaded_image', 'preview_image', 'processed_image'):
             image_file = getattr(cell_image, field_name)
             if image_file:
                 files.append((image_file.storage, image_file.name))

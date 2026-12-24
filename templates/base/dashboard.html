@@ -1,0 +1,81 @@
+{% extends './base.html' %}
+{% load static %}
+
+{% block title %}My uploads | Cell Counter{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'base/css/dashboard.css' %}" rel="stylesheet" />
+{% endblock extra_css %}
+
+{% block body %}
+<main class="library-shell">
+  <div class="container library-content">
+    <header class="library-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-mark"></span>Your workspace</div>
+        <h1 class="library-title">My uploads</h1>
+        <p class="library-copy">Your microscopy images and cell analysis, all in one place.</p>
+      </div>
+      <a class="btn btn-outline-secondary" href="{% url 'home' %}">Upload an image <span aria-hidden="true">&rarr;</span></a>
+    </header>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-success" role="status">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    {% if cell_images %}
+      <div class="library-summary">{{ cell_images|length }} saved image{{ cell_images|length|pluralize }}</div>
+      <section class="row g-4" aria-label="Your uploaded images">
+        {% for image in cell_images %}
+          <div class="col-md-6 col-xl-4">
+            <article class="image-card h-100">
+              <a class="image-card-preview" href="{% url 'cell_image_detail' image.pk %}" aria-label="View image {{ image.pk }} details">
+                {% if image.preview_image %}
+                  <img src="{% url 'secure_media' field_name='preview' pk=image.pk %}" alt="Preview of microscopy image {{ image.pk }}" loading="lazy">
+                {% elif image.processed_image %}
+                  <img src="{% url 'secure_media' field_name='processed' pk=image.pk %}" alt="Processed microscopy image {{ image.pk }}" loading="lazy">
+                {% else %}
+                  <img src="{% url 'secure_media' field_name='uploaded' pk=image.pk %}" alt="Uploaded microscopy image {{ image.pk }}" loading="lazy">
+                {% endif %}
+                {% if image.cell_count != None %}
+                  <span class="analysis-badge">Analysis ready</span>
+                {% else %}
+                  <span class="analysis-badge analysis-pending">Analysis pending</span>
+                {% endif %}
+              </a>
+              <div class="image-card-body">
+                <div class="d-flex align-items-start justify-content-between gap-3">
+                  <div>
+                    <h2 class="image-card-title">{% if image.title %}{{ image.title }}{% else %}Image #{{ image.pk }}{% endif %}</h2>
+                    <p class="image-card-subtitle mb-0">Microscopy upload</p>
+                  </div>
+                  <span class="image-count">
+                    {% if image.cell_count != None %}{{ image.cell_count }}{% else %}&mdash;{% endif %}
+                    <small>cells</small>
+                  </span>
+                </div>
+                <a class="image-card-link" href="{% url 'cell_image_detail' image.pk %}">View details <span aria-hidden="true">&rarr;</span></a>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="empty-library">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect>
+            <circle cx="9" cy="10" r="1.5"></circle>
+            <path d="m20.5 15-5-5L6 19.5"></path>
+          </svg>
+        </div>
+        <h2>No uploads yet</h2>
+        <p>Your saved microscopy images and analysis results will appear here.</p>
+        <a class="btn btn-secondary" href="{% url 'home' %}">Upload your first image</a>
+      </section>
+    {% endif %}
+  </div>
+</main>
+{% endblock body %}

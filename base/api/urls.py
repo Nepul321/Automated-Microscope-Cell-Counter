@@ -12,4 +12,9 @@ urlpatterns = [
         views.cell_image_detail,
         name='cell_image_detail',
     ),
+    path(
+        'cell-images/<int:pk>/media/<str:field_name>/',
+        views.cell_image_media,
+        name='cell_image_media',
+    ),
 ]

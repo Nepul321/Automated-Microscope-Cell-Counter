@@ -1,0 +1,40 @@
+{% extends './base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} | Cell Counter{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'base/css/dashboard.css' %}" rel="stylesheet" />
+{% endblock extra_css %}
+
+{% block body %}
+<main class="library-shell">
+  <div class="container library-content">
+    <a class="back-link" href="{% if collection %}{% url 'collection_detail' collection.pk %}{% else %}{% url 'collection_list' %}{% endif %}">&larr; Back to collections</a>
+    <header class="detail-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-mark"></span>Your workspace</div>
+        <h1 class="library-title">{{ page_title }}</h1>
+      </div>
+    </header>
+
+    <section class="detail-panel">
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.title.id_for_label }}">Collection title</label>
+          {{ form.title }}
+          {% for error in form.title.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.images.id_for_label }}">Images</label>
+          {{ form.images }}
+          <div class="form-text">Use Ctrl (Windows) or Command (Mac) to select multiple images.</div>
+          {% for error in form.images.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+        <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
+      </form>
+    </section>
+  </div>
+</main>
+{% endblock body %}

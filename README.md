@@ -8,6 +8,8 @@ Built with **Django, Django REST Framework, OpenCV, and scikit-image**, this pro
 ## Features
 
 - Upload and process microscopy images
+- Browse a private dashboard of uploaded images and analysis results
+- View per-image measurements and delete uploads
 - Detect and count cells using computer vision
 - Apply image preprocessing and segmentation techniques
 - Measure cell properties such as area and position
@@ -34,11 +36,16 @@ python manage.py runserver
 
 ## Media uploads
 
-Uploaded files are stored under the project-level `media/` directory and served
-at `/media/` while `DEBUG=True`. The directory is excluded from version control.
+Uploaded files are stored under the project-level `media/` directory. Direct
+filesystem serving is disabled; authenticated owner-only routes serve preview,
+processed, and uploaded files. The directory is excluded from version control.
 For an upload model, use a Django `FileField` or `ImageField` with an `upload_to`
 path; HTML upload forms must use `enctype="multipart/form-data"` and views must
 read files from `request.FILES`.
+
+Each microscopy upload is analyzed from its original file. A separate, first-frame
+PNG preview (scaled for browser display) is generated for the dashboard and
+detail page; the original upload remains available for download.
 
 The development server's media serving is not suitable for production. Configure
 production storage and web-server or object-storage delivery before accepting
@@ -77,6 +84,12 @@ Authenticated users can upload a microscopy image with multipart `POST
 cell count, measurements, processing time, and URL of the processed image.
 `GET /api/cell-images/` lists the current user's analyses, and
 `GET /api/cell-images/<id>/` retrieves one of their results.
+
+On the website, authenticated users can browse their uploads at `/uploads/`,
+open an analysis at `/uploads/<id>/`, and delete it from its detail page.
+Dashboard, detail, and delete views are restricted to the signed-in owner;
+deletion requires a CSRF-protected POST and removes both the database record
+and its uploaded and processed image files.
 
 Password reset messages use Django's console email backend in this development
 setup, so the reset URL is printed in the server console rather than delivered.

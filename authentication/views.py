@@ -2,7 +2,6 @@ import hashlib
 import logging
 from functools import wraps
 
-from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -225,8 +224,6 @@ def invalid_password_reset_response(request, reason):
         'action_url': reverse('account:forgot_password'),
         'action_label': 'Request a new reset link',
     }
-    if settings.DEBUG:
-        context['diagnostic'] = reason
     return render(request, 'authentication/message.html', context, status=400)
 
 

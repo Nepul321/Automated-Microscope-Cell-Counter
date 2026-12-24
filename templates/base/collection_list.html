@@ -1,0 +1,49 @@
+{% extends './base.html' %}
+{% load static %}
+
+{% block title %}My collections | Cell Counter{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'base/css/dashboard.css' %}" rel="stylesheet" />
+{% endblock extra_css %}
+
+{% block body %}
+<main class="library-shell">
+  <div class="container library-content">
+    <header class="library-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-mark"></span>Your workspace</div>
+        <h1 class="library-title">My collections</h1>
+        <p class="library-copy">Organize your microscopy images into titled collections.</p>
+      </div>
+      <a class="btn btn-outline-primary" href="{% url 'collection_create' %}">Create collection</a>
+    </header>
+
+    {% if messages %}
+      {% for message in messages %}<div class="alert alert-success" role="status">{{ message }}</div>{% endfor %}
+    {% endif %}
+
+    {% if collections %}
+      <section class="row g-4" aria-label="Your image collections">
+        {% for collection in collections %}
+          <div class="col-md-6 col-xl-4">
+            <article class="image-card h-100">
+              <div class="image-card-body">
+                <h2 class="image-card-title">{{ collection.title }}</h2>
+                <p class="image-card-subtitle">{{ collection.images.count }} image{{ collection.images.count|pluralize }}</p>
+                <a class="image-card-link" href="{% url 'collection_detail' collection.pk %}">View collection <span aria-hidden="true">&rarr;</span></a>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="empty-library">
+        <h2>No collections yet</h2>
+        <p>Create a collection to group your saved microscopy images.</p>
+        <a class="btn btn-primary" href="{% url 'collection_create' %}">Create your first collection</a>
+      </section>
+    {% endif %}
+  </div>
+</main>
+{% endblock body %}

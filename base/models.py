@@ -2,8 +2,14 @@ from django.db import models
 from django.contrib.auth.models import User
 
 class CellImage(models.Model):
+    title = models.CharField(max_length=200, blank=True)
     uploaded_image = models.ImageField(upload_to="cell_images/uploaded/")
     user = models.ForeignKey(User, on_delete=models.CASCADE)
+    preview_image = models.ImageField(
+        blank=True,
+        null=True,
+        upload_to="cell_images/previews/",
+    )
     processed_image = models.ImageField(blank=True, upload_to="cell_images/processed/", null=True)
 
     cell_count = models.PositiveIntegerField(
@@ -58,4 +64,21 @@ class CellImage(models.Model):
             del self._processing_image
 
     def __str__(self):
-        return f"CellImage {self.pk}"
+        return self.title or f"CellImage {self.pk}"
+
+
+class CellImageCollection(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="cell_image_collections",
+    )
+    title = models.CharField(max_length=200)
+    images = models.ManyToManyField(
+        CellImage,
+        blank=True,
+        related_name="collections",
+    )
+
+    def __str__(self):
+        return self.title

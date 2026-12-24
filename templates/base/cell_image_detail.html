@@ -1,0 +1,80 @@
+{% extends './base.html' %}
+{% load static %}
+
+{% block title %}Image #{{ cell_image.pk }} | Cell Counter{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'base/css/dashboard.css' %}" rel="stylesheet" />
+{% endblock extra_css %}
+
+{% block body %}
+<main class="library-shell">
+  <div class="container library-content">
+    <a class="back-link" href="{% url 'dashboard' %}">&larr; Back to my uploads</a>
+    <header class="detail-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-mark"></span>Image analysis</div>
+        <h1 class="library-title">{% if cell_image.title %}{{ cell_image.title }}{% else %}Image #{{ cell_image.pk }}{% endif %}</h1>
+        <p class="library-copy">Review the uploaded sample and its cell analysis results.</p>
+      </div>
+      <form method="post" action="{% url 'cell_image_delete' cell_image.pk %}" onsubmit="return confirm('Permanently delete this image and its analysis?');">
+        {% csrf_token %}
+        <button class="btn delete-action" type="submit">Delete image</button>
+      </form>
+    </header>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-success" role="status">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <section class="detail-panel mb-4">
+      <h2 class="panel-heading">Image title</h2>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.title }}
+        {% for error in form.title.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        <button class="btn btn-primary mt-3" type="submit">Save title</button>
+      </form>
+    </section>
+
+    <section class="detail-grid">
+      <article class="detail-panel">
+        <h2 class="panel-heading">Uploaded image</h2>
+        {% if cell_image.preview_image %}
+          <a href="{% url 'secure_media' field_name='uploaded' pk=cell_image.pk %}?download=1" target="_blank" rel="noopener" download>
+            <img class="detail-image" src="{% url 'secure_media' field_name='preview' pk=cell_image.pk %}" alt="Preview of microscopy image {{ cell_image.pk }}">
+          </a>
+          <p class="upload-hint mt-2 mb-0">Preview shown as PNG. <a href="{% url 'secure_media' field_name='uploaded' pk=cell_image.pk %}?download=1" download>Download original image</a></p>
+        {% else %}
+          <a href="{% url 'secure_media' field_name='uploaded' pk=cell_image.pk %}" target="_blank" rel="noopener">
+            <img class="detail-image" src="{% url 'secure_media' field_name='uploaded' pk=cell_image.pk %}" alt="Uploaded microscopy image {{ cell_image.pk }}">
+          </a>
+        {% endif %}
+      </article>
+
+      <article class="detail-panel">
+        <h2 class="panel-heading">Analysis results</h2>
+        {% if cell_image.processed_image %}
+          <a href="{% url 'secure_media' field_name='processed' pk=cell_image.pk %}" target="_blank" rel="noopener">
+            <img class="detail-image" src="{% url 'secure_media' field_name='processed' pk=cell_image.pk %}" alt="Processed microscopy image {{ cell_image.pk }} with cell annotations">
+          </a>
+        {% else %}
+          <div class="result-pending">
+            <strong>Analysis unavailable</strong>
+            <span>No processed image or results are available for this upload.</span>
+          </div>
+        {% endif %}
+
+        <dl class="result-stats">
+          <div><dt>Cells detected</dt><dd>{% if cell_image.cell_count != None %}{{ cell_image.cell_count }}{% else %}&mdash;{% endif %}</dd></div>
+          <div><dt>Average cell area</dt><dd>{% if cell_image.average_area_px2 != None %}{{ cell_image.average_area_px2 }} px<sup>2</sup>{% else %}&mdash;{% endif %}</dd></div>
+          <div><dt>Processing time</dt><dd>{% if cell_image.processing_time_ms != None %}{{ cell_image.processing_time_ms }} ms{% else %}&mdash;{% endif %}</dd></div>
+        </dl>
+      </article>
+    </section>
+
+  </div>
+</main>
+{% endblock body %}

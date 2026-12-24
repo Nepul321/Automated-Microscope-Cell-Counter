@@ -1,0 +1,60 @@
+{% extends './base.html' %}
+{% load static %}
+
+{% block title %}{{ collection.title }} | Cell Counter{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'base/css/dashboard.css' %}" rel="stylesheet" />
+{% endblock extra_css %}
+
+{% block body %}
+<main class="library-shell">
+  <div class="container library-content">
+    <a class="back-link" href="{% url 'collection_list' %}">&larr; Back to collections</a>
+    <header class="detail-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-mark"></span>Image collection</div>
+        <h1 class="library-title">{{ collection.title }}</h1>
+        <p class="library-copy">{{ cell_images|length }} image{{ cell_images|length|pluralize }}</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center" href="{% url 'collection_update' collection.pk %}">Edit collection</a>
+        <form method="post" action="{% url 'collection_delete' collection.pk %}" onsubmit="return confirm('Delete this collection? The images themselves will not be deleted.');">
+          {% csrf_token %}
+          <button class="btn delete-action" type="submit">Delete collection</button>
+        </form>
+      </div>
+    </header>
+
+    {% if messages %}
+      {% for message in messages %}<div class="alert alert-success" role="status">{{ message }}</div>{% endfor %}
+    {% endif %}
+
+    {% if cell_images %}
+      <section class="row g-4" aria-label="Images in this collection">
+        {% for image in cell_images %}
+          <div class="col-md-6 col-xl-4">
+            <article class="image-card h-100">
+              <a class="image-card-preview" href="{% url 'cell_image_detail' image.pk %}">
+                {% if image.preview_image %}<img src="{% url 'secure_media' field_name='preview' pk=image.pk %}" alt="Preview of {{ image.title|default:'microscopy image' }}" loading="lazy">
+                {% elif image.processed_image %}<img src="{% url 'secure_media' field_name='processed' pk=image.pk %}" alt="Processed {{ image.title|default:'microscopy image' }}" loading="lazy">
+                {% else %}<img src="{% url 'secure_media' field_name='uploaded' pk=image.pk %}" alt="Uploaded {{ image.title|default:'microscopy image' }}" loading="lazy">{% endif %}
+              </a>
+              <div class="image-card-body">
+                <h2 class="image-card-title">{% if image.title %}{{ image.title }}{% else %}Image #{{ image.pk }}{% endif %}</h2>
+                <a class="image-card-link" href="{% url 'cell_image_detail' image.pk %}">View details <span aria-hidden="true">&rarr;</span></a>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="empty-library">
+        <h2>This collection is empty</h2>
+        <p>Edit this collection to add some of your uploaded images.</p>
+        <a class="btn btn-primary" href="{% url 'collection_update' collection.pk %}">Add images</a>
+      </section>
+    {% endif %}
+  </div>
+</main>
+{% endblock body %}
