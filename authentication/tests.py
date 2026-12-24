@@ -377,6 +377,33 @@ class AuthenticationApiTests(TestCase):
         self.assertEqual(logout_response.status_code, 204)
         self.assertEqual(token_client.patch(self.account_url, {'first_name': 'After'}).status_code, 401)
 
+    def test_api_account_can_be_read_and_replaced(self):
+        user = User.objects.create_user(
+            username='readapiuser',
+            email='readapiuser@example.com',
+            password='Unique-Test-Passphrase-984!',
+        )
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+
+        response = self.client.get(self.account_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['username'], 'readapiuser')
+
+        updated = self.client.put(
+            self.account_url,
+            {
+                'username': 'readapiuser',
+                'email': 'updated@example.com',
+                'first_name': 'Cell',
+                'last_name': 'Counter',
+            },
+            format='json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['email'], 'updated@example.com')
+        self.assertEqual(updated.data['last_name'], 'Counter')
+
     def test_api_account_creation_rejects_mismatched_passwords(self):
         response = self.client.post(
             reverse('authentication_api:register'),
@@ -488,6 +515,36 @@ class AuthenticationApiTests(TestCase):
             self.client.get(urlsplit(reset_url).path).status_code,
             200,
         )
+
+    def test_api_password_reset_completes_once_with_valid_reset_link(self):
+        user = User.objects.create_user(
+            username='apiresetcomplete',
+            email='apiresetcomplete@example.com',
+            password='Unique-Test-Passphrase-984!',
+        )
+        self.client.post(
+            reverse('authentication_api:forgot_password'),
+            {'email': user.email},
+            format='json',
+        )
+        reset_url = next(
+            line for line in mail.outbox[0].body.splitlines()
+            if line.startswith('http')
+        )
+        reset_kwargs = resolve(urlsplit(reset_url).path).kwargs
+        reset_url = reverse('authentication_api:reset_password')
+        payload = {
+            'uidb64': reset_kwargs['uidb64'],
+            'token': reset_kwargs['token'],
+            'new_password': 'Reset-Unique-Passphrase-654!',
+            'password_confirm': 'Reset-Unique-Passphrase-654!',
+        }
+
+        response = self.client.post(reset_url, payload, format='json')
+        self.assertEqual(response.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(payload['new_password']))
+        self.assertEqual(self.client.post(reset_url, payload, format='json').status_code, 400)
 
     def test_session_authentication_is_same_origin_only_for_api(self):
         user = User.objects.create_user(

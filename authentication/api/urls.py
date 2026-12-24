@@ -18,6 +18,11 @@ urlpatterns = [
     path('token/', ThrottledObtainAuthToken.as_view(), name='token'),
     path('logout/', views.log_out, name='logout'),
     path('forgot-password/', views.forgot_password, name='forgot_password'),
+    path(
+        'reset-password/',
+        views.confirm_password_reset,
+        name='reset_password',
+    ),
     path('change-password/', views.change_password, name='change_password'),
     path('account/', views.change_account_information, name='change_account_information'),
     path(

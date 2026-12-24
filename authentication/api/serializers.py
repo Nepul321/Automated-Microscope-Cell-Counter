@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from authentication.views import get_valid_password_reset_token
+
 
 User = get_user_model()
 
@@ -78,9 +80,45 @@ class PasswordChangeSerializer(serializers.Serializer):
         if attrs['new_password'] != attrs['password_confirm']:
             raise serializers.ValidationError({'password_confirm': 'Passwords do not match.'})
 
-        password_validation.validate_password(attrs['new_password'], user=user)
+        try:
+            password_validation.validate_password(attrs['new_password'], user=user)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({
+                'new_password': error.messages,
+            }) from error
         return attrs
 
 
 class ForgotPasswordSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uidb64 = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        reset_token, _ = get_valid_password_reset_token(
+            attrs['uidb64'],
+            attrs['token'],
+        )
+        if reset_token is None:
+            raise serializers.ValidationError({
+                'token': 'This password reset link is invalid or has expired.',
+            })
+        if attrs['new_password'] != attrs['password_confirm']:
+            raise serializers.ValidationError({
+                'password_confirm': 'Passwords do not match.',
+            })
+        try:
+            password_validation.validate_password(
+                attrs['new_password'],
+                user=reset_token.user,
+            )
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({
+                'new_password': error.messages,
+            }) from error
+        return attrs

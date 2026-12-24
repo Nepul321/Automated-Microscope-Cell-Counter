@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.conf import settings
 from PIL import Image
 
-from base.models import CellImage
+from base.models import CellImage, CellImageCollection
 
 
 class CellImageSerializer(serializers.ModelSerializer):
@@ -37,6 +37,13 @@ class CellImageSerializer(serializers.ModelSerializer):
         except ValueError as error:
             raise serializers.ValidationError({'uploaded_image': str(error)}) from error
 
+    def validate(self, attrs):
+        if self.instance is not None and 'uploaded_image' in attrs:
+            raise serializers.ValidationError({
+                'uploaded_image': 'Uploaded images cannot be replaced.',
+            })
+        return attrs
+
     def validate_uploaded_image(self, uploaded):
         if uploaded.size > getattr(settings, 'MAX_IMAGE_UPLOAD_SIZE', 10 * 1024 * 1024):
             raise serializers.ValidationError('Uploaded image must be 10 MB or smaller.')
@@ -54,7 +61,7 @@ class CellImageSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        for field_name in ('uploaded', 'processed'):
+        for field_name in ('uploaded', 'preview', 'processed'):
             model_field = f'{field_name}_image'
             field_file = getattr(instance, model_field)
             data[field_name + '_image'] = (
@@ -66,3 +73,24 @@ class CellImageSerializer(serializers.ModelSerializer):
                 else None
             )
         return data
+
+
+class CellImageCollectionSerializer(serializers.ModelSerializer):
+    images = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=CellImage.objects.none(),
+        required=False,
+    )
+
+    class Meta:
+        model = CellImageCollection
+        fields = ('id', 'title', 'images')
+        read_only_fields = ('id',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        if request is not None and request.user.is_authenticated:
+            self.fields['images'].child_relation.queryset = CellImage.objects.filter(
+                user=request.user,
+            )

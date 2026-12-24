@@ -72,18 +72,33 @@ current `password` for confirmation. The account information page at
 `/accounts/account/` links to a deletion form that asks for the current password
 and confirmation checkbox. Account deletion removes associated uploaded and
 processed images.
-Authenticated API endpoints also include `/account/` and `/change-password/`.
-Request a password-reset email with public
-`POST /api/auth/forgot-password/`; it sends the same short website reset link as
-the website form. To permit a browser frontend on another origin, set
+The authenticated `/api/auth/account/` endpoint supports `GET`, `PATCH`, and
+`PUT` for account information and `DELETE` for account deletion. Deletion
+requires the current password. `/api/auth/change-password/` changes the
+password after checking the current password and Django's password validators.
+Request a password-reset email with public `POST /api/auth/forgot-password/`;
+complete it with public `POST /api/auth/reset-password/`, sending `uidb64`,
+`token`, `new_password`, and `password_confirm` from the reset link. Reset links
+are single-use and validated with the same expiration and password checks as
+the website. To permit a browser frontend on another origin, set
 `CORS_ALLOWED_ORIGINS` to a comma-separated list of trusted origins; cross-origin
 requests do not receive credentialed session access.
 
 Authenticated users can upload a microscopy image with multipart `POST
 /api/cell-images/`, using the `uploaded_image` field. The response includes the
-cell count, measurements, processing time, and URL of the processed image.
-`GET /api/cell-images/` lists the current user's analyses, and
-`GET /api/cell-images/<id>/` retrieves one of their results.
+cell count, measurements, processing time, and URLs of the uploaded, preview,
+and processed images. `GET /api/cell-images/` lists the current user's
+analyses, and `GET /api/cell-images/<id>/` retrieves one of their results. Use
+`PATCH` on that resource to update its title and `DELETE` to delete the analysis
+and its uploaded, preview, and processed files. Image replacement is not
+supported; each media URL requires authentication and ownership.
+
+Collections are available at `/api/collections/`: `GET` lists only the current
+user's collections and `POST` creates one with a `title` and optional list of
+owned image IDs. `GET`, `PUT`, or `PATCH` on `/api/collections/<id>/` retrieves
+or updates a collection, including its image membership; `DELETE` removes the
+collection without deleting its images. Collection and image IDs belonging to
+another user are not accessible or assignable.
 
 On the website, authenticated users can browse their uploads at `/uploads/`,
 open an analysis at `/uploads/<id>/`, and delete it from its detail page.

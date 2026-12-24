@@ -144,6 +144,110 @@ class CellImageApiTests(TestCase):
         )
         self.assertEqual(other_client.get(media_url).status_code, 404)
 
+    def test_api_can_update_title_and_delete_owned_image_and_files(self):
+        upload_response = self.upload()
+        image_id = upload_response.data['id']
+        cell_image = CellImage.objects.get(pk=image_id)
+        uploaded_name = cell_image.uploaded_image.name
+        preview_name = cell_image.preview_image.name
+        processed_name = cell_image.processed_image.name
+        storage = cell_image.uploaded_image.storage
+        detail_url = reverse(
+            'base_api:cell_image_detail',
+            kwargs={'pk': image_id},
+        )
+
+        updated = self.client.patch(
+            detail_url,
+            {'title': 'Seed sample'},
+            format='json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['title'], 'Seed sample')
+        self.assertTrue(updated.data['preview_image'].endswith(
+            f'/api/cell-images/{image_id}/media/preview/'
+        ))
+
+        rejected_replacement = self.client.patch(
+            detail_url,
+            {'uploaded_image': 'replacement.png'},
+            format='json',
+        )
+        self.assertEqual(rejected_replacement.status_code, 400)
+
+        deleted = self.client.delete(detail_url)
+        self.assertEqual(deleted.status_code, 204)
+        self.assertFalse(CellImage.objects.filter(pk=image_id).exists())
+        self.assertFalse(any(
+            storage.exists(name)
+            for name in (uploaded_name, preview_name, processed_name)
+        ))
+
+    def test_api_collection_crud_scopes_collections_and_images_to_owner(self):
+        own_image_response = self.upload()
+        other_token = Token.objects.create(user=self.other_user)
+        other_client = APIClient()
+        other_client.credentials(
+            HTTP_AUTHORIZATION=f'Token {other_token.key}',
+        )
+        other_image_response = other_client.post(
+            self.list_url,
+            {
+                'uploaded_image': SimpleUploadedFile(
+                    'other-cells.png',
+                    self.image_bytes,
+                    content_type='image/png',
+                ),
+            },
+            format='multipart',
+        )
+        self.assertEqual(other_image_response.status_code, 201)
+
+        collections_url = reverse('base_api:collection_list')
+        rejected = self.client.post(
+            collections_url,
+            {
+                'title': 'Private selection',
+                'images': [other_image_response.data['id']],
+            },
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, 400)
+
+        created = self.client.post(
+            collections_url,
+            {
+                'title': 'Control group',
+                'images': [own_image_response.data['id']],
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['images'], [own_image_response.data['id']])
+        collection_id = created.data['id']
+        detail_url = reverse(
+            'base_api:collection_detail',
+            kwargs={'pk': collection_id},
+        )
+        self.assertEqual(other_client.get(detail_url).status_code, 404)
+
+        updated = self.client.patch(
+            detail_url,
+            {'title': 'Treatment group', 'images': []},
+            format='json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['title'], 'Treatment group')
+        self.assertEqual(updated.data['images'], [])
+        self.assertEqual(len(self.client.get(collections_url).data), 1)
+
+        deleted = self.client.delete(detail_url)
+        self.assertEqual(deleted.status_code, 204)
+        self.assertEqual(self.client.get(collections_url).data, [])
+        self.assertTrue(CellImage.objects.filter(
+            pk=own_image_response.data['id'],
+        ).exists())
+
 
 class CellImagePagesTests(TestCase):
     def setUp(self):

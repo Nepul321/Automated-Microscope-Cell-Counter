@@ -10,6 +10,7 @@ from .forms import (
     CellImageTitleForm,
 )
 from .models import CellImage, CellImageCollection
+from .services.storage import delete_cell_image_with_files
 
 
 @login_required
@@ -100,15 +101,7 @@ def delete_cell_image(request, pk):
         pk=pk,
         user=request.user,
     )
-    files = []
-    for field_name in ('uploaded_image', 'preview_image', 'processed_image'):
-        image_file = getattr(cell_image, field_name)
-        if image_file:
-            files.append((image_file.storage, image_file.name))
-
-    cell_image.delete()
-    for storage, name in files:
-        storage.delete(name)
+    delete_cell_image_with_files(cell_image)
 
     messages.success(request, 'Your image and its analysis have been deleted.')
     return redirect('dashboard')
